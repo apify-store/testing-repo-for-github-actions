@@ -1,0 +1,116 @@
+# Spike: can one job read another job's log while that job is still running?
+#
+# The holder job imitates the build step: it prints a line every second, prints a marker, then keeps running.
+# The waiter job polls the GitHub API for the holder's job log every 10 seconds, the way publish-pr-testing.mjs would,
+# and reports when it first saw the marker compared with when the holder printed it and when the step ended.
+#
+# Put it in .github/workflows/ of the test repository and start it from the Actions tab (Run workflow).
+# The result is in the waiter's log and in the run summary; every log the waiter fetched is uploaded as an artifact.
+name: 'Spike: read a running job log'
+
+on:
+    workflow_dispatch:
+        inputs:
+            marker-delay:
+                description: Seconds the holder runs before printing the marker
+                default: '30'
+            hold-after-marker:
+                description: Seconds the holder keeps running after the marker
+                default: '240'
+
+permissions:
+    actions: read
+    contents: read
+
+jobs:
+    holder:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - name: Build (holds the pr-testing lock)
+              env:
+                  MARKER_DELAY: ${{ inputs.marker-delay }}
+                  HOLD_AFTER_MARKER: ${{ inputs.hold-after-marker }}
+              run: |
+                  echo "Holder started at $(date -u +%s)"
+                  for i in $(seq 1 "$MARKER_DELAY"); do
+                      echo "working $i"
+                      sleep 1
+                  done
+                  # The job log repeats this script at the start of the step, so the marker must not appear in it
+                  # literally, or the waiter would find it before it is printed.
+                  printf 'SPIKE-%s printed at %s\n' MARKER "$(date -u +%s)"
+                  sleep "$HOLD_AFTER_MARKER"
+                  echo "Holder step ends at $(date -u +%s)"
+
+            - name: After the lock step
+              run: sleep 30
+
+    waiter:
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Poll the holder's job log
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  LOCK_STEP: Build (holds the pr-testing lock)
+              run: |
+                  set -uo pipefail
+                  mkdir -p logs
+                  start=$(date -u +%s)
+                  deadline=$((start + 900))
+                  seen_at="" seen_step_status="" marker_printed_at="" step_completed_at=""
+
+                  printf '%-6s %-12s %-12s %-6s %-9s %s\n' 't+s' 'job' 'lock step' 'http' 'bytes' 'marker'
+                  while [ "$(date -u +%s)" -lt "$deadline" ]; do
+                      now=$(date -u +%s)
+                      t=$((now - start))
+                      job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+                          --jq '.jobs[] | select(.name == "holder")')
+                      job_id=$(jq -r '.id // empty' <<<"$job")
+                      job_status=$(jq -r '.status // "missing"' <<<"$job")
+                      step_status=$(jq -r --arg s "$LOCK_STEP" \
+                          '[.steps[]? | select(.name == $s) | .status][0] // "unlisted"' <<<"$job")
+                      if [ "$step_status" = completed ] && [ -z "$step_completed_at" ]; then step_completed_at=$t; fi
+
+                      http=- bytes=- marker=-
+                      if [ -n "$job_id" ]; then
+                          file="logs/poll-$(printf '%04d' "$t").log"
+                          # -L follows the redirect to the signed log URL; curl drops the Authorization header there.
+                          http=$(curl -sS -L -o "$file" -w '%{http_code}' \
+                              -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+                              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/jobs/$job_id/logs" || echo failed)
+                          bytes=$(wc -c <"$file" 2>/dev/null || echo 0)
+                          if grep -q 'SPIKE-MARKER' "$file" 2>/dev/null; then marker=yes; else marker=no; fi
+                          if [ "$marker" = yes ] && [ -z "$seen_at" ]; then
+                              seen_at=$now
+                              seen_step_status=$step_status
+                              marker_printed_at=$(grep -o 'SPIKE-MARKER printed at [0-9]*' "$file" | head -1 | grep -o '[0-9]*$')
+                              echo '--- first lines of the first log that had the marker ---'
+                              head -n 15 "$file"
+                              echo '---'
+                          fi
+                      fi
+                      printf '%-6s %-12s %-12s %-6s %-9s %s\n' "$t" "$job_status" "$step_status" "$http" "$bytes" "$marker"
+
+                      if [ "$job_status" = completed ]; then break; fi
+                      sleep 10
+                  done
+
+                  if [ -n "$seen_at" ] && [ "$seen_step_status" != completed ]; then
+                      result="YES: the marker was readable while the lock step was still running ($seen_step_status), $((seen_at - marker_printed_at)) s after it was printed."
+                  elif [ -n "$seen_at" ]; then
+                      result="NO: the marker only showed up once the lock step had completed (step completed at t+${step_completed_at:-?} s)."
+                  else
+                      result="NO: the marker never showed up in the holder's log."
+                  fi
+                  echo "RESULT: $result"
+                  echo "**RESULT:** $result" >>"$GITHUB_STEP_SUMMARY"
+
+            - name: Upload the fetched logs
+              if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: holder-logs-as-fetched
+                  path: logs/
+                  if-no-files-found: ignore
