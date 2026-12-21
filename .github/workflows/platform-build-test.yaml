@@ -8,7 +8,7 @@ jobs:
     buildDevelAndTest:
         # Tests apify/apify-test-tools#61: 0.99 builds from the fixed apify-test-tools/pr-testing branch, with
         # platformBuild queued in one concurrency group per repository
-        uses: apify/apify-test-tools/.github/workflows/public_pr-build-test.yaml@claude/funny-goldberg-o5c5jk-queue-on-build-job
+        uses: apify/apify-test-tools/.github/workflows/public_pr-build-test.yaml@cf013763448135e1687b82af2ecf140ff76acd1b # claude/funny-goldberg-o5c5jk-queue-on-build-job
         permissions:
             contents: write # to push apify-test-tools/pr-testing
         with:
