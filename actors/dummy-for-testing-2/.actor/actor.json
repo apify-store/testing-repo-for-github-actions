@@ -1,0 +1,14 @@
+{
+	"actorSpecification": 1,
+	"name": "dummy-for-testing-2",
+	"title": "Project Cheerio Crawler Typescript",
+	"description": "Crawlee and Cheerio project in typescript.",
+	"version": "0.0",
+	"meta": {
+		"templateId": "miscccccc"
+	},
+    "dockerfile": "../../../Dockerfile",
+    "dockerContextDir": "../../..",
+    "changelog": "../../../CHANGELOG.md", 
+	"input": "./input_schema.json"
+}

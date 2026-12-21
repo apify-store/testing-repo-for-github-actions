@@ -1,0 +1,32 @@
+# configurations
+.idea
+.vscode
+
+# crawlee and apify storage folders
+apify_storage
+crawlee_storage
+storage
+
+# installed files
+node_modules
+
+# git folder
+.git
+
+# dist folder
+dist
+
+# git and CI
+.github
+.husky
+lefthook.yml
+
+# editor and agent files
+.zed
+.claude
+AGENTS.md
+CLAUDE.md
+
+# tests
+test
+vitest.config.ts
