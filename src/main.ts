@@ -55,5 +55,5 @@ await crawler.run(startUrls);
 // Gracefully exit the Actor process. It's recommended to quit all Actors with an exit()
 await Actor.exit();
 
-// Collision test a for apify/apify-test-tools#61
-// Collision test a, round 2
+// Collision test b for apify/apify-test-tools#61
+// Collision test b, round 2
