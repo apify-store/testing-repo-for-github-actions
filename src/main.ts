@@ -58,3 +58,4 @@ await Actor.exit();
 // Collision test c for apify/apify-test-tools#61
 // Collision test c, round 2
 // Collision test c, round 3
+// Cancellation test c
