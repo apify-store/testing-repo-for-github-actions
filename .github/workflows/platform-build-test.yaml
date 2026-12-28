@@ -6,13 +6,12 @@ on:
 
 jobs:
     buildDevelAndTest:
-        # Tests apify/apify-test-tools#61: 0.99 builds from the fixed apify-test-tools/pr-testing branch, with
-        # platformBuild queued in one concurrency group per repository
-        uses: apify/apify-test-tools/.github/workflows/public_pr-build-test.yaml@2daff1a8aa0191c482481a21c094a8cb5686a34b # claude/funny-goldberg-o5c5jk-release-lock-on-clone
+        # Tests apify/apify-test-tools#48
+        uses: apify/apify-test-tools/.github/workflows/public_pr-build-test.yaml@918f52838af4eec8ae4adfda9c9827713d539104 # claude/funny-goldberg-o5c5jk
         permissions:
             contents: write # to push apify-test-tools/pr-testing
         with:
-            use-pr-testing-branch: true
+            build-from-fixed-branch: true
             # dummy-for-testing-1 has 0.99 env vars out of sync with 0.0 on purpose, for the env var check tests
             require-env-vars-in-sync: false
             # The core tests fail on purpose, to see how failures are reported. Not wanted here.
