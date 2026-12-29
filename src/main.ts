@@ -59,3 +59,4 @@ await Actor.exit();
 // Collision test b, round 2
 // Collision test b, round 3
 // Cancellation test b
+// Token test b
