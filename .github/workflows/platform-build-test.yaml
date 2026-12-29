@@ -7,7 +7,7 @@ on:
 jobs:
     buildDevelAndTest:
         # Tests apify/apify-test-tools#48
-        uses: apify/apify-test-tools/.github/workflows/public_pr-build-test.yaml@918f52838af4eec8ae4adfda9c9827713d539104 # claude/funny-goldberg-o5c5jk
+        uses: apify/apify-test-tools/.github/workflows/public_pr-build-test.yaml@301c336e53b1c9d2bd195647aa2d9d80d5898e48 # claude/funny-goldberg-o5c5jk-release-lock-on-clone
         permissions:
             contents: write # to push apify-test-tools/pr-testing
         with:
