@@ -61,3 +61,4 @@ await Actor.exit();
 // Test of a caller that does not opt in
 // Cancellation test a
 // Test of --source-commit a
+// Token test a

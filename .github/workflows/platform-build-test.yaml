@@ -7,7 +7,7 @@ on:
 jobs:
     buildDevelAndTest:
         # Tests apify/apify-test-tools#48
-        uses: apify/apify-test-tools/.github/workflows/public_pr-build-test.yaml@4b2e2cfa55eff7943128e7b7be63ded924775986 # claude/funny-goldberg-o5c5jk
+        uses: apify/apify-test-tools/.github/workflows/public_pr-build-test.yaml@068faff31939e5315d3788c9633cbb6f33a6153f # claude/funny-goldberg-o5c5jk
         permissions:
             contents: write # to push apify-test-tools/pr-testing
         with:
@@ -18,4 +18,4 @@ jobs:
             test-files-glob: 'test/platform/*.test.ts'
         secrets:
             CONFIG_SECRETS: |
-                { "E2E_TEST_APIFY_TOKEN_DBYPODOIHUZABNQTR": "${{ secrets.E2E_TEST_APIFY_TOKEN_DBYPODOIHUZABNQTR }}" }
+                { "E2E_TEST_APIFY_TOKEN_BUILD_RUN_DBYPODOIHUZABNQTR": "${{ secrets.E2E_TEST_APIFY_TOKEN_BUILD_RUN_DBYPODOIHUZABNQTR }}" }
