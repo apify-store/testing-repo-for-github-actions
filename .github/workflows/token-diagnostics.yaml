@@ -1,0 +1,34 @@
+name: Token diagnostics (temporary)
+
+# Read-only: shows which fields Apify returns to the full and to the limited token. Prints field names and Git URLs only.
+on:
+    pull_request:
+        branches: [ master ]
+
+permissions: {}
+
+jobs:
+    compare:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Compare the tokens
+              env:
+                  FULL: ${{ secrets.E2E_TEST_APIFY_TOKEN_DBYPODOIHUZABNQTR }}
+                  LIMITED: ${{ secrets.E2E_TEST_APIFY_TOKEN_BUILD_RUN_DBYPODOIHUZABNQTR }}
+              run: |
+                  api() { curl -sS -m 20 -H "Authorization: Bearer $2" "https://api.apify.com/v2/$1"; }
+                  version='{versionNumber, sourceType, gitRepoUrl, buildTag, keys: keys}'
+                  for name in FULL LIMITED; do
+                    token="${!name}"
+                    for actor in dummy-for-testing-1 dummy-for-testing-2; do
+                      path="actors/test-tools-testing-sandbox~$actor"
+                      echo "=== $name $actor"
+                      echo "actor:        $(api "$path" "$token" | jq -c "if .data then {keys: (.data | keys), versions: [.data.versions[] | $version]} else .error end")"
+                      echo "versions:     $(api "$path/versions" "$token" | jq -c "if .data then [.data.items[] | $version] else .error end")"
+                      echo "version 0.99: $(api "$path/versions/0.99" "$token" | jq -c "if .data then (.data | $version) else .error end")"
+                      build=$(api "$path/builds?desc=1&limit=1" "$token")
+                      echo "builds:       $(jq -c 'if .data then {total: .data.total, keys: (.data.items[0] | keys)} else .error end' <<< "$build")"
+                      id=$(jq -r '.data.items[0].id // empty' <<< "$build")
+                      [ -z "$id" ] || echo "build:        $(api "actor-builds/$id" "$token" | jq -c 'if .data then {buildNumber: .data.buildNumber, keys: (.data | keys), actVersion: (.data.actVersion | if . then {sourceType, gitRepoUrl, keys: keys} else null end)} else .error end')"
+                    done
+                  done
