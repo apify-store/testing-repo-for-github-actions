@@ -1,0 +1,27 @@
+name: Token diagnostics (temporary)
+
+# A dry run of the release build with the limited token. Builds nothing.
+on:
+    pull_request:
+        branches: [ master ]
+
+permissions:
+    contents: read
+
+jobs:
+    release-dry-run:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ github.head_ref }}
+                  persist-credentials: false
+            - name: Dry run of the release build
+              shell: bash
+              env:
+                  E2E_TEST_APIFY_TOKEN_BUILD_RUN_DBYPODOIHUZABNQTR: ${{ secrets.E2E_TEST_APIFY_TOKEN_BUILD_RUN_DBYPODOIHUZABNQTR }}
+              run: |
+                  curl -sSfL -o "$RUNNER_TEMP/cli.mjs" https://raw.githubusercontent.com/apify/apify-test-tools/e05ce13aba772cfefb6be1a749e8626323bc8e3c/.github/cli/apify-test-tools.mjs
+                  echo '{"actors":[{"actorFullName":"test-tools-testing-sandbox/dummy-for-testing-1"},{"actorFullName":"test-tools-testing-sandbox/dummy-for-testing-2"}]}' \
+                    | node "$RUNNER_TEMP/cli.mjs" build --version-number default --dry-run 2>&1 | sed 's/^/RESULT /'

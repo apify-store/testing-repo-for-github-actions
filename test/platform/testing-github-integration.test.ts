@@ -1,4 +1,4 @@
-import { describe, testActor } from 'apify-test-tools';
+import { describe, testActor } from '@apify/test-tools';
 
 describe('testing-github-integration Tests', () => {
     testActor('test-tools-testing-sandbox/dummy-for-testing-1', 'Basic test', async ({ expect, run }) => {
