@@ -1,6 +1,7 @@
 name: Token diagnostics (temporary)
 
-# Read-only: shows which fields Apify returns to the full and to the limited token. Prints field names and Git URLs only.
+# What the limited token may do on a sandbox Actor. The version update sends no fields, so it changes nothing even if
+# it were allowed.
 on:
     pull_request:
         branches: [ master ]
@@ -8,27 +9,28 @@ on:
 permissions: {}
 
 jobs:
-    compare:
+    limited:
         runs-on: ubuntu-latest
+        timeout-minutes: 5
         steps:
-            - name: Compare the tokens
+            - name: Try the limited token
               env:
-                  FULL: ${{ secrets.E2E_TEST_APIFY_TOKEN_DBYPODOIHUZABNQTR }}
                   LIMITED: ${{ secrets.E2E_TEST_APIFY_TOKEN_BUILD_RUN_DBYPODOIHUZABNQTR }}
               run: |
-                  api() { curl -sS -m 20 -H "Authorization: Bearer $2" "https://api.apify.com/v2/$1"; }
-                  version='{versionNumber, sourceType, gitRepoUrl, buildTag, keys: keys}'
-                  for name in FULL LIMITED; do
-                    token="${!name}"
-                    for actor in dummy-for-testing-1 dummy-for-testing-2; do
-                      path="actors/test-tools-testing-sandbox~$actor"
-                      echo "=== $name $actor"
-                      echo "actor:        $(api "$path" "$token" | jq -c "if .data then {keys: (.data | keys), versions: [.data.versions[] | $version]} else .error end")"
-                      echo "versions:     $(api "$path/versions" "$token" | jq -c "if .data then [.data.items[] | $version] else .error end")"
-                      echo "version 0.99: $(api "$path/versions/0.99" "$token" | jq -c "if .data then (.data | $version) else .error end")"
-                      build=$(api "$path/builds?desc=1&limit=1" "$token")
-                      echo "builds:       $(jq -c 'if .data then {total: .data.total, keys: (.data.items[0] | keys)} else .error end' <<< "$build")"
-                      id=$(jq -r '.data.items[0].id // empty' <<< "$build")
-                      [ -z "$id" ] || echo "build:        $(api "actor-builds/$id" "$token" | jq -c 'if .data then {buildNumber: .data.buildNumber, keys: (.data | keys), actVersion: (.data.actVersion | if . then {sourceType, gitRepoUrl, keys: keys} else null end)} else .error end')"
-                    done
+                  api() { method=$1; path=$2; shift 2; curl -sS -m 30 -X "$method" -H "Authorization: Bearer $LIMITED" -H 'Content-Type: application/json' "https://api.apify.com/v2/$path" "$@"; }
+                  actor=actors/test-tools-testing-sandbox~dummy-for-testing-2
+                  echo "RESULT update version: $(api PUT "$actor/versions/0.99" -d '{}' | jq -c 'if .data then "ALLOWED" else .error end')"
+                  build=$(api POST "$actor/builds?version=0.99")
+                  id=$(jq -r '.data.id // empty' <<< "$build")
+                  echo "RESULT build: $(jq -c 'if .data then {buildNumber: .data.buildNumber, status: .data.status} else .error end' <<< "$build")"
+                  [ -n "$id" ] || exit 0
+                  for _ in $(seq 1 60); do
+                    b=$(api GET "actor-builds/$id")
+                    log=$(api GET "actor-builds/$id/log")
+                    echo "RESULT $(date -u +%T) status=$(jq -r .data.status <<< "$b") gitCommitId=$(jq -r '.data.gitCommitId // "-"' <<< "$b") log-clone=$(grep -oE 'Cloned commit ID: [0-9a-f]+' <<< "$log" | cut -d' ' -f4) docker=$(grep -c 'Building container image' <<< "$log")"
+                    case "$(jq -r .data.status <<< "$b")" in READY|RUNNING) sleep 1 ;; *) break ;; esac
                   done
+                  number=$(jq -r .data.buildNumber <<< "$b")
+                  run=$(api POST "$actor/runs?build=$number&timeout=60&waitForFinish=30" -d '{}')
+                  echo "RESULT run: $(jq -c 'if .data then {status: .data.status, buildNumber: .data.buildNumber} else .error end' <<< "$run")"
+                  echo "RESULT dataset: $(api GET "datasets/$(jq -r .data.defaultDatasetId <<< "$run")" | jq -c 'if .data then "READABLE" else .error end')"
