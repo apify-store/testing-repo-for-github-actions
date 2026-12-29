@@ -60,3 +60,4 @@ await Actor.exit();
 // Collision test a, round 3
 // Test of a caller that does not opt in
 // Cancellation test a
+// Test of --source-commit a
