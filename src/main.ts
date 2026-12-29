@@ -60,3 +60,4 @@ await Actor.exit();
 // Collision test c, round 3
 // Cancellation test c
 // Test of --source-commit c
+// Token test c
